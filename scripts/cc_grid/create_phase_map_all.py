@@ -57,6 +57,10 @@ class PhaseCubeGenerator():
         self.band     = config['band']
         self.npupil   = config['npupil']
         self.wv_rms   = config['wv_rms']
+        # Optional provenance keys (present in the Sacred grid configs); recorded
+        # in the output header when available.
+        self.seeing   = config.get('seeing')
+        self.scao_K   = config.get('scao_K')
 
         # NCPA closed-loop parameters (from ncpa ingredient)
         # nzern = number of ALF-corrected higher-order modes (excludes piston, tip, tilt)
@@ -70,7 +74,11 @@ class PhaseCubeGenerator():
         # Both tip-tilt (LF) and higher-order (HF) use the same NCPA frequency here;
         # extend with a separate key if they need to differ.
         self.ncpa_freq = config['ncpa_freq']
-        self.n_decim   = max(1, round(1.0 / (PHASE_SCREEN_DIT * self.ncpa_freq)))
+        # n_decim is only used by the closed-loop correction; tolerate
+        # ncpa_freq=None (normal imaging: no NCPA loop) so that the same class
+        # can build the plain scao+wv+cbw sum via run(..., apply_correction=False).
+        self.n_decim   = (max(1, round(1.0 / (PHASE_SCREEN_DIT * self.ncpa_freq)))
+                          if self.ncpa_freq is not None else 1)
 
         self.cpu_count=config['cpu_count']
 
@@ -103,7 +111,7 @@ class PhaseCubeGenerator():
         print('write to ' + self.phase_filename)
         pup, ncpa = self.build_all_phase(add_wv, add_cbw)
         if apply_correction is False:
-            hdr = self._build_fits_header(sigLF, sigHF)
+            hdr = self._build_fits_header(sigLF, sigHF, apply_correction=False)
             fits.writeto(self.phase_filename, ncpa, hdr)
             return self.phase_filename
 
@@ -123,7 +131,7 @@ class PhaseCubeGenerator():
         del ncpa, zpols_integ, pup, wf
         gc.collect()
 
-        hdr = self._build_fits_header(sigLF, sigHF)
+        hdr = self._build_fits_header(sigLF, sigHF, apply_correction=True)
         fits.writeto(self.phase_filename, np.float32(HSF), hdr)
 
         return self.phase_filename
@@ -197,7 +205,7 @@ class PhaseCubeGenerator():
 
 
     # ------------------------------------------------------------------
-    def _build_fits_header(self, sigLF, sigHF):
+    def _build_fits_header(self, sigLF, sigHF, apply_correction=True):
         """
         Build a FITS header recording the key simulation parameters.
 
@@ -207,24 +215,34 @@ class PhaseCubeGenerator():
             Tip-tilt sensor noise (converted to [m rms] in ``run``).
         sigHF : float
             Higher-order sensor noise (converted to [m rms] in ``run``).
+        apply_correction : bool
+            Whether the closed-loop NCPA correction was applied.  When False,
+            correction-specific keys are omitted and ``CORRECTED`` is set to
+            False so the header does not imply a correction was applied.
         """
         hdr = fits.Header()
         entries = {
-            'BAND':    (self.band,                          'observing band'),
-            'NPUPIL':  (self.npupil,                        'pupil grid size [pix]'),
-            'WVRMS':   (self.wv_rms,                        'water-vapour OPD rms [nm]'),
-            'WVRMSREF':(self.TEMPORAL_RMS_REF,              'ref. temporal rms for WV scaling [nm]'),
-            'NZERN':   (self.nzern,                         'ALF HO Zernike modes (no piston/tip/tilt)'),
-            'LAG':     (self.lag,                           'NCPA loop lag [frames]'),
-            'GAIN_I':  (self.gain_I,                        'integrator gain'),
-            'NCPAFREQ':(self.ncpa_freq,                     'NCPA loop frequency [Hz]'),
-            'NDECIM':  (self.n_decim,                       'decim. factor (phase frames per corr step)'),
-            'SIGLF':   (np.round(sigLF*1e9, decimals=1),        'tip-tilt sensor noise [nm rms]'),
-            'SIGHF':   (np.round(sigHF*1e9, decimals=1),        'higher-order sensor noise [nm rms]'),
-            'F_SCAO':  (os.path.basename(self.scao_filename), 'SCAO phase cube filename'),
-            'F_WV':    (os.path.basename(self.wv_filename),   'water-vapour phase cube filename'),
-            'F_CBW':   (os.path.basename(self.cbw_filename),  'CBW NCPA phase cube filename'),
+            'BAND':     (self.band,                          'observing band'),
+            'NPUPIL':   (self.npupil,                        'pupil grid size [pix]'),
+            'SEEING':   (self.seeing,                        'seeing percentile'),
+            'SCAO_K':   (self.scao_K,                        'SCAO K-mag of the residuals cube'),
+            'WVRMS':    (self.wv_rms,                        'water-vapour OPD rms [nm]'),
+            'WVRMSREF': (self.TEMPORAL_RMS_REF,              'ref. temporal rms for WV scaling [nm]'),
+            'CORRECTED': (bool(apply_correction),             'closed-loop NCPA correction applied'),
+            'F_SCAO':   (os.path.basename(self.scao_filename), 'SCAO phase cube filename'),
+            'F_WV':     (os.path.basename(self.wv_filename),   'water-vapour phase cube filename'),
+            'F_CBW':    (os.path.basename(self.cbw_filename),  'CBW NCPA phase cube filename'),
         }
+        if apply_correction:
+            entries.update({
+                'NZERN':    (self.nzern,                        'ALF HO Zernike modes (no piston/tip/tilt)'),
+                'LAG':      (self.lag,                          'NCPA loop lag [frames]'),
+                'GAIN_I':   (self.gain_I,                       'integrator gain'),
+                'NCPAFREQ': (self.ncpa_freq,                    'NCPA loop frequency [Hz]'),
+                'NDECIM':   (self.n_decim,                      'decim. factor (phase frames per corr step)'),
+                'SIGLF':    (np.round(sigLF*1e9, decimals=1),   'tip-tilt sensor noise [nm rms]'),
+                'SIGHF':    (np.round(sigHF*1e9, decimals=1),   'higher-order sensor noise [nm rms]'),
+            })
         for key, (value, comment) in entries.items():
             hdr.set(key, value, comment)
         return hdr
@@ -332,12 +350,15 @@ class PhaseCubeGenerator():
 if __name__=='__main__':
     '''
         Non-portable user-specific standalone application
-    '''       
+    '''
+    # ================================================================
+    # Original single-cube script (commented out)
+    # ================================================================
     # HOMEDIR = os.environ["HOME"] + '/'
     # PHASE_DIR  = 'wavefront/dfull/2026_grid/'
     # WV_DIR     = 'wavefront/wv/2026_grid/'
     # _ncpa_dir   = 'wavefront/cbw/20260127/ncpa/'
-
+    #
     # seeing='Q2'
     # npupil=119
     # scao_K=6
@@ -354,15 +375,12 @@ if __name__=='__main__':
     #     'N1': _ncpa_dir + 'N1_rep_1.fits',
     #     'N2': _ncpa_dir + 'N2_rep_1.fits',
     # }
-
+    #
     # config={'dir_input': HOMEDIR+'heeps_metis/'+'input_files',
     #         'f_scao': (PHASE_DIR + f'cube_Dfull_2026_{seeing}_3600_100ms'
     #                     + f'_Kmag{scao_K}_0piston_meters_scao_only_{npupil}.fits'),
-    #         # 'f_cbw': CBW_FILENAMES[band],
-    #         'f_cbw': 'wavefront/cbw/20221006/ncpa/N_rep_5_-0h30.fits',
+    #         'f_cbw': CBW_FILENAMES[band],
     #         'f_pupil':PHASE_DIR + f'mask4heeps_Telescope_Pupil_{npupil}.fits',
-    #         # 'f_phase':(PHASE_DIR + f'cube_Dfull_2026_{seeing}_3600_100ms'
-    #         #           + f'_Kmag{scao_K}_{band}_all_uncorrected_{npupil}.fits'),
     #         'f_phase':(PHASE_DIR + f'cube_Dfull_2026_{seeing}_3600_100ms'
     #                     + f'_Kmag{scao_K}_{band}_scao+cbw2022_no_noise_lag0_gain1_{npupil}.fits'),
     #         'f_wv': (WV_DIR     + f'cube_WV_20260225_3600_100ms_'
@@ -371,23 +389,14 @@ if __name__=='__main__':
     #         'npupil': npupil,
     #         'wv_rms': WV_TABLE[band][seeing],
     #         'ncpa':{'nmodes':20, 'lag':0, 'gain_I':1},
-    #         # 'ncpa':{'nmodes':20, 'lag':2, 'gain_I':0.33},
-    #         'ncpa_freq':10, 
+    #         'ncpa_freq':10,
     #         'cpu_count':12}
-    #         # 'ncpa':{'nmodes':0, 'lag':0, 'gain_I':0},
-    #         # 'ncpa_freq':-1, 
-    #         # 'cpu_count':12}
-
-    # # L-band Q2
-    # # config['band']= 'L'
-    # # config['npupil']= 119
-    # # config['wv_rms']= 21
-    # # config['f_pupil']=''
-    # # config['f_cbw']=''
-
+    #
     # gen = PhaseCubeGenerator(config)
     # gen.run(0, 0, apply_correction=True, add_wv=False, add_cbw=True)
-
+       
+        
+    ## -------------------------
     ## --- WTT check Sept 2026 --
     # HOMEDIR = os.environ["HOME"] + '/'
     # PHASE_DIR  = 'wavefront/dfull/wtt_check/'
@@ -449,40 +458,96 @@ if __name__=='__main__':
         # ------------- #
     # ** Re-generate phase cubes of 2026 grid for L-CVC, magnitude 3, 6, 9
 
+#     HOMEDIR = os.environ["HOME"] + '/'
+#     PHASE_DIR = 'wavefront/dfull/2026_grid/'
+#     WV_DIR = 'wavefront/wv/2026_grid/'
+
+#     seeing = 'Q2'
+#     band = 'L'
+#     npupil = 285
+
+#     # Parameters for the loop
+#     magnitudes = [3, 6, 9]
+#     sigLF_list = [22.36506180404994, 22.36506180404994, 22.36506180404994]
+#     sigHF_list = [1.8045791946414025, 3.3249549319663734, 5.201048779386267]
+#     ncpa_freq_list = [10, 10, 1]
+
+#     for mag, sigLF, sigHF, ncpa_freq in zip(magnitudes, sigLF_list, sigHF_list, ncpa_freq_list):
+#         scao_K = 6 if mag in [3, 6] else 9
+
+#         config = {
+#             'dir_input': HOMEDIR + 'heeps_metis/' + 'input_files',
+#             'f_scao': (PHASE_DIR + f'cube_Dfull_2026_{seeing}_3600_100ms'
+#                        + f'_Kmag{scao_K}_0piston_meters_scao_only_{npupil}.fits'),
+#             'f_cbw': 'wavefront/cbw/20260127/ncpa/L_rep_1.fits',
+#             'f_pupil': PHASE_DIR + f'mask4heeps_Telescope_Pupil_{npupil}.fits',
+#             'f_phase': (PHASE_DIR + f'cube_Dfull_2026_{seeing}_3600_100ms'
+#                         + f'_Kmag{scao_K}_Lmag{mag}_CVC_all_{npupil}.fits'),
+#             'f_wv': (WV_DIR + f'cube_WV_20260225_3600_100ms_'
+#                      + f'Kmag2_0piston_meters_scao_only_{npupil}.fits'),
+#             'band': band,
+#             'npupil': npupil,
+#             'wv_rms': 21,  # Q2 for L-band
+#             'ncpa': {'nmodes': 20, 'lag': 2, 'gain_I': 0.33},
+#             'ncpa_freq': ncpa_freq,
+#             'cpu_count': 12
+#         }
+
+#         gen = PhaseCubeGenerator(config)
+#         gen.run(sigLF, sigHF, apply_correction=True, add_wv=True, add_cbw=True)
+        
+    # ================================================================
+    # New: build 4 phase cubes — SCAO+WV and SCAO+CBW, each for
+    # L-band (npupil=285) and N2-band (npupil=119)
+    # ================================================================
     HOMEDIR = os.environ["HOME"] + '/'
-    PHASE_DIR = 'wavefront/dfull/2026_grid/'
-    WV_DIR = 'wavefront/wv/2026_grid/'
+    PHASE_DIR  = 'wavefront/dfull/2026_grid/'
+    WV_DIR     = 'wavefront/wv/2026_grid/'
+    _ncpa_dir  = 'wavefront/cbw/20260127/ncpa/'
 
     seeing = 'Q2'
-    band = 'L'
-    npupil = 285
+    scao_K = 6
 
-    # Parameters for the loop
-    magnitudes = [3, 6, 9]
-    sigLF_list = [22.36506180404994, 22.36506180404994, 22.36506180404994]
-    sigHF_list = [1.8045791946414025, 3.3249549319663734, 5.201048779386267]
-    ncpa_freq_list = [10, 10, 1]
+    WV_TABLE = {
+        'L':  {'Q1': 14,  'Q2': 21,  'Q3': 29,  'Q4':  40, 'median':  24},
+        'M':  {'Q1': 42,  'Q2': 60,  'Q3': 83,  'Q4': 115, 'median':  71},
+        'N1': {'Q1': 79,  'Q2': 114, 'Q3': 158, 'Q4': 220, 'median': 136},
+        'N2': {'Q1': 178, 'Q2': 257, 'Q3': 356, 'Q4': 495, 'median': 305},
+    }
+    CBW_FILENAMES = {
+        'L':  _ncpa_dir + 'L_rep_1.fits',
+        'M':  _ncpa_dir + 'M_rep_1.fits',
+        'N1': _ncpa_dir + 'N1_rep_1.fits',
+        'N2': _ncpa_dir + 'N2_rep_1.fits',
+    }
 
-    for mag, sigLF, sigHF, ncpa_freq in zip(magnitudes, sigLF_list, sigHF_list, ncpa_freq_list):
-        scao_K = 6 if mag in [3, 6] else 9
+    # (band, npupil, add_wv, add_cbw, label)
+    COMBINATIONS = [
+        ('N2', 119, True,  False, 'scao+wv'),
+        ('N2', 119, False, True,  'scao+cbw'),
+        ('L',  285, True,  False, 'scao+wv'),
+        ('L',  285, False, True,  'scao+cbw'),
+    ]
 
+    for band, npupil, add_wv, add_cbw, label in COMBINATIONS:
         config = {
             'dir_input': HOMEDIR + 'heeps_metis/' + 'input_files',
             'f_scao': (PHASE_DIR + f'cube_Dfull_2026_{seeing}_3600_100ms'
-                       + f'_Kmag{scao_K}_0piston_meters_scao_only_{npupil}.fits'),
-            'f_cbw': 'wavefront/cbw/20260127/ncpa/L_rep_1.fits',
+                        + f'_Kmag{scao_K}_0piston_meters_scao_only_{npupil}.fits'),
+            'f_cbw': CBW_FILENAMES[band],
             'f_pupil': PHASE_DIR + f'mask4heeps_Telescope_Pupil_{npupil}.fits',
             'f_phase': (PHASE_DIR + f'cube_Dfull_2026_{seeing}_3600_100ms'
-                        + f'_Kmag{scao_K}_Lmag{mag}_CVC_all_{npupil}.fits'),
+                        + f'_Kmag{scao_K}_{band}_{label}_{npupil}.fits'),
             'f_wv': (WV_DIR + f'cube_WV_20260225_3600_100ms_'
-                     + f'Kmag2_0piston_meters_scao_only_{npupil}.fits'),
+                        + f'Kmag2_0piston_meters_scao_only_{npupil}.fits'),
             'band': band,
             'npupil': npupil,
-            'wv_rms': 21,  # Q2 for L-band
-            'ncpa': {'nmodes': 20, 'lag': 2, 'gain_I': 0.33},
-            'ncpa_freq': ncpa_freq,
-            'cpu_count': 12
+            'wv_rms': WV_TABLE[band][seeing],
+            'seeing': seeing,
+            'scao_K': scao_K,
+            'ncpa': {'nmodes': 20, 'lag': 0, 'gain_I': 1},
+            'ncpa_freq': 10,
+            'cpu_count': 12,
         }
-
         gen = PhaseCubeGenerator(config)
-        gen.run(sigLF, sigHF, apply_correction=True, add_wv=True, add_cbw=True)
+        gen.run(0, 0, apply_correction=False, add_wv=add_wv, add_cbw=add_cbw)
