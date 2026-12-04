@@ -136,6 +136,9 @@ def cc_adi(dir_output='output_files', band='L', mode='RAVC', add_bckg=False,
     if starphot is None:
         starphot = ap_flux
     else:
+        # scale the PSFs to the starphot value (for VIP) -- this is an arbitrary scaling
+        # to avoid numerical issues in the VIP contrast curve calculation
+        # NB: PSF were saved before with the correct photometry
         psf_ON *= starphot/ap_flux
         psf_OFF_crop *= starphot/ap_flux
     # VIP post-processing algorithm
