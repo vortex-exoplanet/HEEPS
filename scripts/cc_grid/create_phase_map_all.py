@@ -394,7 +394,108 @@ if __name__=='__main__':
     #
     # gen = PhaseCubeGenerator(config)
     # gen.run(0, 0, apply_correction=True, add_wv=False, add_cbw=True)
+       
+        
+    ## -------------------------
+    ## --- WTT check Sept 2026 --
+    # HOMEDIR = os.environ["HOME"] + '/'
+    # PHASE_DIR  = 'wavefront/dfull/wtt_check/'
+    # WV_DIR     = 'wavefront/wv/2026_grid/'
+    # _ncpa_dir   = 'wavefront/cbw/20260127/ncpa/'
 
+    # seeing='Q2'
+    # npupil=285
+    # scao_K=6
+    # band='L'
+    # WV_TABLE = {
+    #     'L':  {'Q1': 14,  'Q2': 21,  'Q3': 29,  'Q4':  40, 'median':  24},
+    #     'M':  {'Q1': 42,  'Q2': 60,  'Q3': 83,  'Q4': 115, 'median':  71},
+    #     'N1': {'Q1': 79,  'Q2': 114, 'Q3': 158, 'Q4': 220, 'median': 136},
+    #     'N2': {'Q1': 178, 'Q2': 257, 'Q3': 356, 'Q4': 495, 'median': 305},
+    # }
+    # CBW_FILENAMES = {
+    #     'L':  _ncpa_dir + 'L_rep_1.fits',
+    #     'M':  _ncpa_dir + 'M_rep_1.fits',
+    #     'N1': _ncpa_dir + 'N1_rep_1.fits',
+    #     'N2': _ncpa_dir + 'N2_rep_1.fits',
+    # }
+
+    # config={'dir_input': HOMEDIR+'heeps_metis/'+'input_files',
+    #         'f_scao': (PHASE_DIR + f'cube_Dfull_WTT_2026_{seeing}_3600_100ms'
+    #                     + f'_Kmag{scao_K}_0piston_meters_scao_only_{npupil}.fits'),
+    #         'f_cbw': 'wavefront/cbw/20260127/ncpa/L_rep_1.fits',
+    #         'f_pupil':PHASE_DIR + f'mask4heeps_Telescope_Pupil_{npupil}.fits',
+    #         'f_phase':(PHASE_DIR + f'cube_Dfull_WTT_2026_{seeing}_3600_100ms'
+    #                     + f'_Kmag{scao_K}_{band}mag6_CVC_all_{npupil}.fits'),
+    #         'f_wv': (WV_DIR     + f'cube_WV_20260225_3600_100ms_'
+    #                     + f'Kmag2_0piston_meters_scao_only_{npupil}.fits'),
+    #         'band': band,
+    #         'npupil': npupil,
+    #         'wv_rms': WV_TABLE[band][seeing],
+    #         'ncpa':{'nmodes':20, 'lag':2, 'gain_I':0.33},
+    #         'ncpa_freq':10, 
+    #         'cpu_count':12}
+  
+    # # Sig values read from 2026_grid database:
+    # # L-band CVC Q2, Lmag=6, Kmag=6, ncpa_freq=10, ncpa_lag=2, ncpa_gain_I=0.33
+    # # /mnt/disk20tb/METIS/DATABASE_SACRED/2026_contrast_curve_grid/78 (found via notebook database_explorer.ipynb)
+    # sigHF = 3.3249549319663734
+    # sigLF = 22.36506180404994
+    # gen = PhaseCubeGenerator(config)
+    # gen.run(sigLF, sigHF, apply_correction=True, add_wv=True, add_cbw=True)
+
+    # ------------- #
+    # ** Re-generate phase cubes of 2026 grid for L-CVC, magnitude 3, 6, 9
+    # cube_Dfull_2026_Q2_3600_100ms_Kmag9_0piston_meters_scao_only_285.fits
+    # cube_Dfull_2026_Q2_3600_100ms_Kmag6_0piston_meters_scao_only_285.fits
+
+    # gain_I=0.33, lag=2, 
+    # magnitudes = [3, 6, 9]
+    # sigLF_list = [22.36506180404994, 22.36506180404994, 22.36506180404994]
+    # sigHF_list = [1.8045791946414025, 3.3249549319663734, 5.201048779386267]
+    # ncpa_freq=[10, 10, 1]
+
+        # ------------- #
+    # ** Re-generate phase cubes of 2026 grid for L-CVC, magnitude 3, 6, 9
+
+#     HOMEDIR = os.environ["HOME"] + '/'
+#     PHASE_DIR = 'wavefront/dfull/2026_grid/'
+#     WV_DIR = 'wavefront/wv/2026_grid/'
+
+#     seeing = 'Q2'
+#     band = 'L'
+#     npupil = 285
+
+#     # Parameters for the loop
+#     magnitudes = [3, 6, 9]
+#     sigLF_list = [22.36506180404994, 22.36506180404994, 22.36506180404994]
+#     sigHF_list = [1.8045791946414025, 3.3249549319663734, 5.201048779386267]
+#     ncpa_freq_list = [10, 10, 1]
+
+#     for mag, sigLF, sigHF, ncpa_freq in zip(magnitudes, sigLF_list, sigHF_list, ncpa_freq_list):
+#         scao_K = 6 if mag in [3, 6] else 9
+
+#         config = {
+#             'dir_input': HOMEDIR + 'heeps_metis/' + 'input_files',
+#             'f_scao': (PHASE_DIR + f'cube_Dfull_2026_{seeing}_3600_100ms'
+#                        + f'_Kmag{scao_K}_0piston_meters_scao_only_{npupil}.fits'),
+#             'f_cbw': 'wavefront/cbw/20260127/ncpa/L_rep_1.fits',
+#             'f_pupil': PHASE_DIR + f'mask4heeps_Telescope_Pupil_{npupil}.fits',
+#             'f_phase': (PHASE_DIR + f'cube_Dfull_2026_{seeing}_3600_100ms'
+#                         + f'_Kmag{scao_K}_Lmag{mag}_CVC_all_{npupil}.fits'),
+#             'f_wv': (WV_DIR + f'cube_WV_20260225_3600_100ms_'
+#                      + f'Kmag2_0piston_meters_scao_only_{npupil}.fits'),
+#             'band': band,
+#             'npupil': npupil,
+#             'wv_rms': 21,  # Q2 for L-band
+#             'ncpa': {'nmodes': 20, 'lag': 2, 'gain_I': 0.33},
+#             'ncpa_freq': ncpa_freq,
+#             'cpu_count': 12
+#         }
+
+#         gen = PhaseCubeGenerator(config)
+#         gen.run(sigLF, sigHF, apply_correction=True, add_wv=True, add_cbw=True)
+        
     # ================================================================
     # New: build 4 phase cubes — SCAO+WV and SCAO+CBW, each for
     # L-band (npupil=285) and N2-band (npupil=119)
