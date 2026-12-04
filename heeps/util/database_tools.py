@@ -831,9 +831,10 @@ def build_contrast_plotter(df: pd.DataFrame, db_path, show_status=True, complete
                                  + ','.join(f'{int(d):+d}' for d in decs) + ' deg)')
 
             # Decs are distinguished by marker and transparency only (same
-            # color per run, same linestyle per curve type): the standard
-            # dec uses the diamond at full opacity, other decs (e.g. 18)
-            # a different marker drawn semi-transparent.
+            # color per run). Line style encodes background: solid for
+            # curves with background (photon noise), dotted for those
+            # without. The standard dec uses the diamond at full opacity,
+            # other decs (e.g. 18) a different marker drawn semi-transparent.
             dec_markers = ['d', 'o', 's']
 
             # Bands of the selected runs: the x-range follows the widest band
@@ -872,7 +873,7 @@ def build_contrast_plotter(df: pd.DataFrame, db_path, show_status=True, complete
                                     cc,
                                     color=color,
                                     label=label,
-                                    linestyle='-',
+                                    linestyle=':',
                                     alpha=alpha,
                                     marker=marker,
                                     markevery=0.12,
@@ -886,7 +887,7 @@ def build_contrast_plotter(df: pd.DataFrame, db_path, show_status=True, complete
                                     cc,
                                     color=color,
                                     label=label + ' (with ph. noise)',
-                                    linestyle=':',
+                                    linestyle='-',
                                     alpha=alpha,
                                     marker=marker,
                                     markevery=0.12,
