@@ -17,7 +17,6 @@ from vip_hci.fits import open_fits
 from vip_hci.preproc import frame_crop, cube_crop_frames, frame_shift
 from vip_hci.fm import cube_inject_fakedisk
 
-from heeps.util.psf_template import psf_template
 from heeps.util.paralang import paralang
 
 __all__ = ['create_disc_sequence']
@@ -29,7 +28,6 @@ def create_disc_sequence(
         seeing_q : int = 2,
         source_xy : Union[tuple, list, None] = None,
         extinction : Union[int, float] = 0,
-        starphot : Union[float, int, None] = 1e11,
         do_rdi : bool = True,
         rdi_mag : Union[int, float, None] = None,
         rdi_duration : Union[int, float, None] = None,
@@ -55,8 +53,6 @@ def create_disc_sequence(
         (x, y) pixel coordinates in ``disc_model`` of the source for which extinction is applied.
     extinction : Union[int, float], default=0
         Extinction in magnitudes to apply to the source at ``source_xy``.
-    starphot : float, default=1e11
-        User-defined normalization factor for aperture photometry with VIP (see cc_adi function).
     do_rdi : bool, default=True
         Whether to prepare a reference cube for RDI (Reference Differential Imaging). If ``True``, a reference cube is
         returned as the third output of this function.
@@ -189,7 +185,6 @@ def create_disc_sequence(
 
             psf_RDI = psf_ON[rdi_idx].copy()
             psf_ON = psf_ON[sci_idx]
-            psf_OFF_rdi = psf_OFF.copy()
             pa = pa[sci_idx]
 
             print(f"RDI reference (mag={rdi_mag}) reused from the science cube: "
@@ -203,26 +198,15 @@ def create_disc_sequence(
             )
             rdi_loadname = os.path.join(rdi_grid_dir, '%s_PSF_bckg1_%s_%s.fits' % ('%s', conf['band'], conf['mode']))
 
-            psf_OFF_rdi = open_fits(rdi_loadname % 'offaxis', verbose=False)
-            print(f"Using RDI off-axis PSF from {rdi_loadname % 'offaxis'}")
-            assert psf_OFF_rdi.ndim == 2, "RDI off-axis PSF frame must be 2-dimensional"
-
             psf_RDI = open_fits(rdi_loadname % 'onaxis', verbose=False)
             print(f"Using RDI on-axis PSF from {rdi_loadname % 'onaxis'}")
             assert psf_RDI.ndim == 3, "RDI on-axis PSF cube must be 3-dimensional"
 
-            if psf_OFF_rdi.shape[-1] > min_crop:
-                psf_OFF_rdi = frame_crop(psf_OFF_rdi, min_crop, verbose=False)
             if psf_RDI.shape[-1] > min_crop:
                 psf_RDI = cube_crop_frames(psf_RDI, min_crop, verbose=False)
 
             start_idx = np.random.randint(low=0, high=psf_RDI.shape[0] - n_ref_frames + 1)
             psf_RDI = psf_RDI[start_idx:start_idx + n_ref_frames]
-
-        if starphot is not None:
-            _, _, ap_flux_rdi = psf_template(psf_OFF_rdi)
-            psf_RDI *= starphot / ap_flux_rdi
-        del psf_OFF_rdi
 
     # where the magic happens
     cube = cube_inject_fakedisk(
@@ -244,12 +228,7 @@ def create_disc_sequence(
 
     # add the disc model
     psf_ON += cube
-    del cube
-
-    if starphot is not None:
-        _, _, ap_flux = psf_template(psf_OFF)
-        psf_ON *= starphot / ap_flux
-    del psf_OFF
+    del cube, psf_OFF
 
     if do_rdi:
         return psf_ON, pa, psf_RDI
