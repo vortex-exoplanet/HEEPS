@@ -67,7 +67,7 @@ def background(psf_ON, psf_OFF, header=None, mode='RAVC', lam=3.8e-6, dit=0.3,
 
     # scopesim-heeps interface
     if call_ScopeSim:
-        from heeps.contrast.sim_heeps import sim_heeps
+        from heeps.obs.sim_heeps import sim_heeps
         psf_ON, psf_OFF = sim_heeps(psf_ON, psf_OFF, header, **conf)
     else:
         # rescale PSFs to star signal

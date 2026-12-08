@@ -6,4 +6,4 @@ from . import config
 from . import wavefront
 from . import pupil
 from . import optics
-from . import contrast
+from . import obs

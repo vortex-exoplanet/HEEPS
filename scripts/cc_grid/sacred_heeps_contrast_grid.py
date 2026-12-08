@@ -896,7 +896,7 @@ def run_simulation(mode, band, magnitude, duration, dit,
             raw = cc_raw_data[1]
         else:
             print(' -- Raw contrast: computing --')
-            sep, raw = heeps.contrast.cc_raw(savefits=True, verbose=True, **conf)
+            sep, raw = heeps.obs.cc_raw(savefits=True, verbose=True, **conf)
             print(' Collecting garbage (cc_raw)')
             gc.collect()
         _run.add_artifact(cc_raw_file, name='cc_raw.fits')
@@ -932,7 +932,7 @@ def run_simulation(mode, band, magnitude, duration, dit,
                 _psf_bak = _psf_std + '.bak'
                 if _dec != '' and os.path.isfile(_psf_std):
                     os.rename(_psf_std, _psf_bak)
-                sep1, adi1, hdr1 = heeps.contrast.cc_adi(savepsf=True, savefits=False,
+                sep1, adi1, hdr1 = heeps.obs.cc_adi(savepsf=True, savefits=False,
                                                          return_hdr=True,
                                                          verbose=True, cpu_count_vip=1, **conf)
                 # save via heeps' save2fits (float32) under the dec-tagged filename,
@@ -968,7 +968,7 @@ def run_simulation(mode, band, magnitude, duration, dit,
                 _psf_bak = _psf_std + '.bak'
                 if os.path.isfile(_psf_std):
                     os.rename(_psf_std, _psf_bak)
-                sep2, adi2, hdr2 = heeps.contrast.cc_adi(savepsf=True,
+                sep2, adi2, hdr2 = heeps.obs.cc_adi(savepsf=True,
                                                          savebckg=(dec == DEC_STD), savefits=False,
                                                          return_hdr=True,
                                                          verbose=True, cpu_count_vip=1, **conf)

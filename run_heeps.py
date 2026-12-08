@@ -28,14 +28,14 @@ def run_heeps(savename='contrast_curve.png'):
     heeps.wavefront.propagate(wf, onaxis=True, savefits=True, verbose=True, **conf);
 
     # 6. Produce a raw contrast curve
-    sep, raw = heeps.contrast.cc_raw(savefits=True, verbose=True, **conf)
+    sep, raw = heeps.obs.cc_raw(savefits=True, verbose=True, **conf)
 
     # 7. Produce a 5-sigma sensitivity (contrast) curve
-    sep1, adi1 = heeps.contrast.cc_adi(savepsf=True, savefits=True, verbose=True, **conf)
+    sep1, adi1 = heeps.obs.cc_adi(savepsf=True, savefits=True, verbose=True, **conf)
 
     # 8. Add star flux + background flux + photon noise
     conf['add_bckg'] = True
-    sep2, adi2 = heeps.contrast.cc_adi(savepsf=True, savefits=True, verbose=True, **conf)
+    sep2, adi2 = heeps.obs.cc_adi(savepsf=True, savefits=True, verbose=True, **conf)
 
     # 9. Create a figure 
     if savename != '':
