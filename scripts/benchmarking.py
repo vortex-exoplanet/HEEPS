@@ -66,7 +66,7 @@ wf = heeps.pupil.pupil(savefits=True, verbose=True, **conf)
 
 # heeps.wavefront.propagate(wf, onaxis=True, savefits=True, verbose=True, **conf)
 
-sep, raw = heeps.contrast.cc_raw(savefits=True, verbose=True, **conf)
+sep, raw = heeps.obs.cc_raw(savefits=True, verbose=True, **conf)
 
 # import yappi
 # yappi.clear_stats()
@@ -75,7 +75,7 @@ sep, raw = heeps.contrast.cc_raw(savefits=True, verbose=True, **conf)
 
 
 conf['cpu_count'] = 1   # best is to set cpu_count = 1 for cc_adi !!
-sep1, adi1 = heeps.contrast.cc_adi(savepsf=True, savefits=True, verbose=True, **conf)
+sep1, adi1 = heeps.obs.cc_adi(savepsf=True, savefits=True, verbose=True, **conf)
 
 # yappi.stop()
 # yappi.get_func_stats().print_all()
@@ -83,7 +83,7 @@ sep1, adi1 = heeps.contrast.cc_adi(savepsf=True, savefits=True, verbose=True, **
 # yappi.get_thread_stats().print_all()
 
 # def my_func():
-#     sep1, adi1 = heeps.contrast.cc_adi(savepsf=True, savefits=True, verbose=True, **conf)
+#     sep1, adi1 = heeps.obs.cc_adi(savepsf=True, savefits=True, verbose=True, **conf)
 
 # cProfile.run('my_func()', 'copy_profile.prof')
 # pstats.Stats('copy_profile.prof').sort_stats('cumtime').print_stats(2)
